@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.go.portal.domain.monitoring.mapper.MonitoringMapper">
+
+    <!-- 모니터링 목록 (페이징) -->
+    <select id="selectMonitoringList" parameterType="MonitoringVO" resultType="MonitoringVO">
+        SELECT * FROM (
+            SELECT ROWNUM AS RN, A.* FROM (
+                SELECT
+                    M.MONITOR_NO, M.SYS_CD,
+                    (SELECT SYS_NM FROM TB_SYS_INFO WHERE SYS_CD=M.SYS_CD) AS SYS_NM,
+                    M.LINKAGE_CD, M.LINKAGE_NM, M.TX_ID,
+                    M.SRC_SYS_CD, M.TGT_SYS_CD,
+                    TO_CHAR(M.REQ_DT,'YYYY-MM-DD HH24:MI:SS') AS REQ_DT,
+                    TO_CHAR(M.RES_DT,'YYYY-MM-DD HH24:MI:SS') AS RES_DT,
+                    M.ELAPSED_MS, M.STATUS_CD,
+                    (SELECT CODE_NM FROM TB_CODE WHERE CODE_GRP='MONITOR_STATUS' AND CODE=M.STATUS_CD) AS STATUS_NM,
+                    M.SEND_SIZE, M.ERR_MSG,
+                    M.REPROCESS_YN,
+                    TO_CHAR(M.REPROCESS_DT,'YYYY-MM-DD HH24:MI:SS') AS REPROCESS_DT,
+                    TO_CHAR(M.REG_DT,'YYYY-MM-DD HH24:MI:SS') AS REG_DT
+                FROM TB_LINKAGE_MONITOR M
+                <where>
+                    <if test="sysCd != null and sysCd != ''">
+                        AND M.SYS_CD = #{sysCd}
+                    </if>
+                    <if test="statusCd != null and statusCd != ''">
+                        AND M.STATUS_CD = #{statusCd}
+                    </if>
+                    <if test="txId != null and txId != ''">
+                        AND M.TX_ID LIKE '%' || #{txId} || '%'
+                    </if>
+                    <if test="searchFromDt != null and searchFromDt != ''">
+                        AND M.REG_DT >= TO_DATE(#{searchFromDt},'YYYY-MM-DD')
+                    </if>
+                    <if test="searchToDt != null and searchToDt != ''">
+                        AND M.REG_DT &lt; TO_DATE(#{searchToDt},'YYYY-MM-DD') + 1
+                    </if>
+                </where>
+                ORDER BY M.REQ_DT DESC
+            ) A WHERE ROWNUM &lt;= #{lastIndex}
+        ) WHERE RN >= #{firstIndex}
+    </select>
+
+    <select id="selectMonitoringListCnt" parameterType="MonitoringVO" resultType="int">
+        SELECT COUNT(*) FROM TB_LINKAGE_MONITOR M
+        <where>
+            <if test="sysCd != null and sysCd != ''">AND M.SYS_CD = #{sysCd}</if>
+            <if test="statusCd != null and statusCd != ''">AND M.STATUS_CD = #{statusCd}</if>
+        </where>
+    </select>
+
+    <!-- 단건 상세 -->
+    <select id="selectMonitoring" parameterType="long" resultType="MonitoringVO">
+        SELECT M.*,
+               (SELECT SYS_NM FROM TB_SYS_INFO WHERE SYS_CD=M.SYS_CD) AS SYS_NM
+        FROM TB_LINKAGE_MONITOR M
+        WHERE M.MONITOR_NO = #{monitorNo}
+    </select>
+
+    <!-- TX ID로 연계구간 추적 -->
+    <select id="selectTxTrace" parameterType="string" resultType="MonitoringVO">
+        SELECT M.*,
+               (SELECT SYS_NM FROM TB_SYS_INFO WHERE SYS_CD=M.SYS_CD) AS SYS_NM
+        FROM TB_LINKAGE_MONITOR M
+        WHERE M.TX_ID = #{txId}
+        ORDER BY M.REQ_DT ASC
+    </select>
+
+    <!-- 오늘 전송 건수 -->
+    <select id="selectTodayTxCnt" resultType="int">
+        SELECT COUNT(*) FROM TB_LINKAGE_MONITOR
+        WHERE REG_DT >= TRUNC(SYSDATE)
+    </select>
+
+    <!-- TX 요약 통계 (당일) -->
+    <select id="selectTxSummary" resultType="java.util.Map">
+        SELECT
+            COUNT(*) AS TOTAL_CNT,
+            SUM(CASE WHEN STATUS_CD='SUCCESS' THEN 1 ELSE 0 END) AS SUCCESS_CNT,
+            SUM(CASE WHEN STATUS_CD='FAIL'    THEN 1 ELSE 0 END) AS FAIL_CNT,
+            SUM(CASE WHEN STATUS_CD='DELAY'   THEN 1 ELSE 0 END) AS DELAY_CNT,
+            SUM(CASE WHEN STATUS_CD='PROCESS' THEN 1 ELSE 0 END) AS PROCESS_CNT,
+            ROUND(AVG(ELAPSED_MS),0) AS AVG_ELAPSED_MS
+        FROM TB_LINKAGE_MONITOR
+        WHERE REG_DT >= TRUNC(SYSDATE)
+    </select>
+
+    <!-- 지연 통계 (SYS별 평균 소요시간) -->
+    <select id="selectDelayStat" resultType="java.util.Map">
+        SELECT
+            SYS_CD,
+            (SELECT SYS_NM FROM TB_SYS_INFO WHERE SYS_CD=M.SYS_CD) AS SYS_NM,
+            COUNT(*) AS TOTAL_CNT,
+            SUM(CASE WHEN STATUS_CD='DELAY' THEN 1 ELSE 0 END) AS DELAY_CNT,
+            ROUND(AVG(ELAPSED_MS),0) AS AVG_ELAPSED_MS,
+            MAX(ELAPSED_MS) AS MAX_ELAPSED_MS
+        FROM TB_LINKAGE_MONITOR M
+        WHERE REG_DT >= TRUNC(SYSDATE)
+        GROUP BY SYS_CD
+        ORDER BY DELAY_CNT DESC
+    </select>
+
+    <!-- 체계별 연계현황 -->
+    <select id="selectSysLinkageStat" resultType="java.util.Map">
+        SELECT
+            M.SYS_CD,
+            (SELECT SYS_NM FROM TB_SYS_INFO WHERE SYS_CD=M.SYS_CD) AS SYS_NM,
+            COUNT(*) AS TX_CNT,
+            SUM(CASE WHEN M.STATUS_CD='SUCCESS' THEN 1 ELSE 0 END) AS SUCCESS_CNT,
+            SUM(CASE WHEN M.STATUS_CD='FAIL'    THEN 1 ELSE 0 END) AS FAIL_CNT,
+            ROUND(SUM(CASE WHEN M.STATUS_CD='SUCCESS' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 1) AS SUCCESS_RATE
+        FROM TB_LINKAGE_MONITOR M
+        WHERE M.REG_DT >= TRUNC(SYSDATE, 'MM')
+        GROUP BY M.SYS_CD
+        ORDER BY TX_CNT DESC
+    </select>
+
+    <!-- 재처리 업데이트 -->
+    <update id="updateReprocess">
+        UPDATE TB_LINKAGE_MONITOR SET
+            REPROCESS_YN = 'Y',
+            REPROCESS_DT = SYSDATE
+        WHERE MONITOR_NO = #{monitorNo}
+    </update>
+
+    <!-- 지연 목록 (3초 초과) -->
+    <select id="selectDelayList" parameterType="MonitoringVO" resultType="MonitoringVO">
+        SELECT * FROM (
+            SELECT ROWNUM AS RN, A.* FROM (
+                SELECT M.*,
+                       (SELECT SYS_NM FROM TB_SYS_INFO WHERE SYS_CD=M.SYS_CD) AS SYS_NM
+                FROM TB_LINKAGE_MONITOR M
+                WHERE M.STATUS_CD = 'DELAY'
+                  AND M.REG_DT >= TRUNC(SYSDATE)
+                ORDER BY M.ELAPSED_MS DESC
+            ) A WHERE ROWNUM &lt;= #{lastIndex}
+        ) WHERE RN >= #{firstIndex}
+    </select>
+</mapper>

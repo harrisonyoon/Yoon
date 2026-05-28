@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>/logs/linkage-portal/application.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>/logs/linkage-portal/application.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>30</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- 포털 로그 레벨 -->
+    <logger name="kr.go.portal"         level="DEBUG" />
+    <logger name="org.springframework"  level="WARN"  />
+    <logger name="org.mybatis"          level="WARN"  />
+    <logger name="com.zaxxer.hikari"    level="WARN"  />
+
+    <!-- SQL 로그 (개발용) -->
+    <logger name="kr.go.portal.domain.user.mapper"        level="DEBUG" />
+    <logger name="kr.go.portal.domain.requirement.mapper" level="DEBUG" />
+    <logger name="kr.go.portal.domain.fault.mapper"       level="DEBUG" />
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE" />
+        <appender-ref ref="FILE"    />
+    </root>
+</configuration>

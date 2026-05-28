@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.go.portal.domain.auth.mapper.UserLogMapper">
+
+    <!-- 로그 등록 -->
+    <insert id="insertUserLog" parameterType="UserLogVO">
+        INSERT INTO TB_USER_LOG (
+            LOG_NO, USER_ID, LOG_TYPE_CD,
+            CLIENT_IP, RESULT_CD, FAIL_REASON, LOG_DT
+        ) VALUES (
+            SEQ_USER_LOG.NEXTVAL,
+            #{userId}, #{logTypeCd},
+            #{clientIp}, #{resultCd}, #{failReason}, SYSDATE
+        )
+    </insert>
+
+    <!-- 로그 목록 (페이징) -->
+    <select id="selectUserLogList" parameterType="UserLogVO" resultType="UserLogVO">
+        SELECT * FROM (
+            SELECT ROWNUM AS RN, A.* FROM (
+                SELECT
+                    L.LOG_NO, L.USER_ID,
+                    U.USER_NM,
+                    L.LOG_TYPE_CD,
+                    (SELECT CODE_NM FROM TB_CODE WHERE CODE_GRP='LOG_TYPE' AND CODE=L.LOG_TYPE_CD) AS LOG_TYPE_NM,
+                    L.CLIENT_IP, L.RESULT_CD, L.FAIL_REASON,
+                    TO_CHAR(L.LOG_DT,'YYYY-MM-DD HH24:MI:SS') AS LOG_DT
+                FROM TB_USER_LOG L
+                LEFT JOIN TB_USER U ON L.USER_ID = U.USER_ID
+                <where>
+                    <if test="userId != null and userId != ''">
+                        AND L.USER_ID = #{userId}
+                    </if>
+                    <if test="logTypeCd != null and logTypeCd != ''">
+                        AND L.LOG_TYPE_CD = #{logTypeCd}
+                    </if>
+                    <if test="searchFromDt != null and searchFromDt != ''">
+                        AND L.LOG_DT >= TO_DATE(#{searchFromDt},'YYYY-MM-DD')
+                    </if>
+                    <if test="searchToDt != null and searchToDt != ''">
+                        AND L.LOG_DT &lt; TO_DATE(#{searchToDt},'YYYY-MM-DD') + 1
+                    </if>
+                </where>
+                ORDER BY L.LOG_DT DESC
+            ) A WHERE ROWNUM &lt;= #{lastIndex}
+        ) WHERE RN >= #{firstIndex}
+    </select>
+
+    <!-- 총 건수 -->
+    <select id="selectUserLogListCnt" parameterType="UserLogVO" resultType="int">
+        SELECT COUNT(*) FROM TB_USER_LOG L
+        <where>
+            <if test="userId != null and userId != ''">AND L.USER_ID = #{userId}</if>
+            <if test="logTypeCd != null and logTypeCd != ''">AND L.LOG_TYPE_CD = #{logTypeCd}</if>
+        </where>
+    </select>
+
+    <!-- 단건 조회 -->
+    <select id="selectUserLog" parameterType="long" resultType="UserLogVO">
+        SELECT L.LOG_NO, L.USER_ID,
+               (SELECT USER_NM FROM TB_USER WHERE USER_ID=L.USER_ID) AS USER_NM,
+               L.LOG_TYPE_CD, L.CLIENT_IP, L.RESULT_CD, L.FAIL_REASON,
+               TO_CHAR(L.LOG_DT,'YYYY-MM-DD HH24:MI:SS') AS LOG_DT
+        FROM TB_USER_LOG L
+        WHERE L.LOG_NO = #{logNo}
+    </select>
+</mapper>

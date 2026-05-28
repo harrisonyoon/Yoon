@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xsi:schemaLocation="
+           http://www.springframework.org/schema/beans
+           http://www.springframework.org/schema/beans/spring-beans.xsd
+           http://www.springframework.org/schema/context
+           http://www.springframework.org/schema/context/spring-context.xsd">
+
+    <!-- 컴포넌트 스캔 (Service, Repository, Component) -->
+    <context:component-scan base-package="kr.go.portal">
+        <context:exclude-filter type="annotation"
+            value="org.springframework.stereotype.Controller"/>
+    </context:component-scan>
+
+    <!-- BCryptPasswordEncoder -->
+    <bean id="passwordEncoder"
+          class="org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder">
+        <constructor-arg value="10"/>
+    </bean>
+
+    <!-- 파일 업로드 경로 등 공통 프로퍼티 -->
+    <bean id="commonProperties"
+          class="org.springframework.beans.factory.config.PropertiesFactoryBean">
+        <property name="locations">
+            <list>
+                <value>classpath:egovframework/egovProps/globals.properties</value>
+            </list>
+        </property>
+    </bean>
+</beans>

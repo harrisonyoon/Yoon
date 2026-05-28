@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE configuration PUBLIC "-//mybatis.org//DTD Config 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-config.dtd">
+<configuration>
+    <settings>
+        <!-- 카멜케이스 자동 변환 (DB: USER_NM → Java: userNm) -->
+        <setting name="mapUnderscoreToCamelCase" value="true" />
+        <!-- NULL 처리 -->
+        <setting name="jdbcTypeForNull" value="NULL" />
+        <!-- 지연 로딩 -->
+        <setting name="lazyLoadingEnabled" value="true" />
+        <!-- 로그 구현체 -->
+        <setting name="logImpl" value="SLF4J" />
+    </settings>
+
+    <typeAliases>
+        <package name="kr.go.portal.domain.user.vo" />
+        <package name="kr.go.portal.domain.auth.vo" />
+        <package name="kr.go.portal.domain.code.vo" />
+        <package name="kr.go.portal.domain.standard.vo" />
+        <package name="kr.go.portal.domain.requirement.vo" />
+        <package name="kr.go.portal.domain.document.vo" />
+        <package name="kr.go.portal.domain.monitoring.vo" />
+        <package name="kr.go.portal.domain.test.vo" />
+        <package name="kr.go.portal.domain.fault.vo" />
+        <package name="kr.go.portal.domain.statistics.vo" />
+        <package name="kr.go.portal.domain.notice.vo" />
+        <package name="kr.go.portal.common.util" />
+    </typeAliases>
+
+    <plugins>
+        <!-- 페이징 플러그인 (전자정부 표준 페이징 또는 PageHelper) -->
+        <plugin interceptor="com.github.pagehelper.PageInterceptor">
+            <property name="helperDialect" value="oracle" />
+            <property name="reasonable" value="true" />
+        </plugin>
+    </plugins>
+</configuration>

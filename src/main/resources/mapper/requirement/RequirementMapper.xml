@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.go.portal.domain.requirement.mapper.RequirementMapper">
+
+    <resultMap id="ReqResultMap" type="RequirementVO">
+        <id     property="reqNo"          column="REQ_NO" />
+        <result property="reqTypeCd"      column="REQ_TYPE_CD" />
+        <result property="reqTypeNm"      column="REQ_TYPE_NM" />
+        <result property="reqTitle"       column="REQ_TITLE" />
+        <result property="reqCont"        column="REQ_CONT" />
+        <result property="reqSysCd"       column="REQ_SYS_CD" />
+        <result property="reqSysNm"       column="REQ_SYS_NM" />
+        <result property="tgtSysCd"       column="TGT_SYS_CD" />
+        <result property="tgtSysNm"       column="TGT_SYS_NM" />
+        <result property="progStatusCd"   column="PROG_STATUS_CD" />
+        <result property="progStatusNm"   column="PROG_STATUS_NM" />
+        <result property="priorityCd"     column="PRIORITY_CD" />
+        <result property="priorityNm"     column="PRIORITY_NM" />
+        <result property="reqScheduleDt"  column="REQ_SCHEDULE_DT" />
+        <result property="validResultCd"  column="VALID_RESULT_CD" />
+        <result property="validMemo"      column="VALID_MEMO" />
+        <result property="reqUserId"      column="REQ_USER_ID" />
+        <result property="reqUserNm"      column="REQ_USER_NM" />
+        <result property="reqDt"          column="REQ_DT" />
+        <result property="reviewUserId"   column="REVIEW_USER_ID" />
+        <result property="reviewDt"       column="REVIEW_DT" />
+        <result property="approveUserId"  column="APPROVE_USER_ID" />
+        <result property="approveDt"      column="APPROVE_DT" />
+        <result property="regDt"          column="REG_DT" />
+        <result property="regId"          column="REG_ID" />
+        <result property="modDt"          column="MOD_DT" />
+        <result property="modId"          column="MOD_ID" />
+        <collection property="histList" ofType="RequirementHistVO"
+                    column="REQ_NO" select="selectReqHistList" />
+    </resultMap>
+
+    <!-- 소요신청 목록 (Oracle 페이징) -->
+    <select id="selectReqList" parameterType="RequirementVO" resultMap="ReqResultMap">
+        SELECT * FROM (
+            SELECT ROWNUM AS RN, A.* FROM (
+                SELECT
+                    R.REQ_NO,
+                    R.REQ_TYPE_CD,
+                    (SELECT CODE_NM FROM TB_CODE WHERE CODE_GRP = 'REQ_TYPE' AND CODE = R.REQ_TYPE_CD) AS REQ_TYPE_NM,
+                    R.REQ_TITLE, R.REQ_CONT,
+                    R.REQ_SYS_CD,
+                    (SELECT SYS_NM FROM TB_SYS_INFO WHERE SYS_CD = R.REQ_SYS_CD) AS REQ_SYS_NM,
+                    R.TGT_SYS_CD,
+                    (SELECT SYS_NM FROM TB_SYS_INFO WHERE SYS_CD = R.TGT_SYS_CD) AS TGT_SYS_NM,
+                    R.PROG_STATUS_CD,
+                    (SELECT CODE_NM FROM TB_CODE WHERE CODE_GRP = 'PROG_STATUS' AND CODE = R.PROG_STATUS_CD) AS PROG_STATUS_NM,
+                    R.PRIORITY_CD,
+                    (SELECT CODE_NM FROM TB_CODE WHERE CODE_GRP = 'PRIORITY' AND CODE = R.PRIORITY_CD) AS PRIORITY_NM,
+                    TO_CHAR(R.REQ_SCHEDULE_DT, 'YYYY-MM-DD') AS REQ_SCHEDULE_DT,
+                    R.VALID_RESULT_CD, R.VALID_MEMO,
+                    R.REQ_USER_ID,
+                    (SELECT USER_NM FROM TB_USER WHERE USER_ID = R.REQ_USER_ID) AS REQ_USER_NM,
+                    TO_CHAR(R.REQ_DT, 'YYYY-MM-DD HH24:MI:SS') AS REQ_DT,
+                    R.REVIEW_USER_ID,
+                    TO_CHAR(R.REVIEW_DT, 'YYYY-MM-DD HH24:MI:SS') AS REVIEW_DT,
+                    R.APPROVE_USER_ID,
+                    TO_CHAR(R.APPROVE_DT, 'YYYY-MM-DD HH24:MI:SS') AS APPROVE_DT,
+                    TO_CHAR(R.REG_DT, 'YYYY-MM-DD HH24:MI:SS') AS REG_DT, R.REG_ID,
+                    TO_CHAR(R.MOD_DT, 'YYYY-MM-DD HH24:MI:SS') AS MOD_DT, R.MOD_ID
+                FROM TB_LINKAGE_REQ R
+                <where>
+                    <if test="searchCondition == 'reqTitle' and searchKeyword != null and searchKeyword != ''">
+                        AND R.REQ_TITLE LIKE '%' || #{searchKeyword} || '%'
+                    </if>
+                    <if test="progStatusCd != null and progStatusCd != ''">
+                        AND R.PROG_STATUS_CD = #{progStatusCd}
+                    </if>
+                    <if test="reqSysCd != null and reqSysCd != ''">
+                        AND R.REQ_SYS_CD = #{reqSysCd}
+                    </if>
+                    <if test="searchFromDt != null and searchFromDt != ''">
+                        AND R.REG_DT >= TO_DATE(#{searchFromDt}, 'YYYY-MM-DD')
+                    </if>
+                    <if test="searchToDt != null and searchToDt != ''">
+                        AND R.REG_DT &lt; TO_DATE(#{searchToDt}, 'YYYY-MM-DD') + 1
+                    </if>
+                </where>
+                ORDER BY R.REG_DT DESC
+            ) A WHERE ROWNUM &lt;= #{lastIndex}
+        ) WHERE RN >= #{firstIndex}
+    </select>
+
+    <select id="selectReqListCnt" parameterType="RequirementVO" resultType="int">
+        SELECT COUNT(*) FROM TB_LINKAGE_REQ R
+        <where>
+            <if test="searchCondition == 'reqTitle' and searchKeyword != null and searchKeyword != ''">
+                AND R.REQ_TITLE LIKE '%' || #{searchKeyword} || '%'
+            </if>
+            <if test="progStatusCd != null and progStatusCd != ''">
+                AND R.PROG_STATUS_CD = #{progStatusCd}
+            </if>
+        </where>
+    </select>
+
+    <select id="selectReq" parameterType="long" resultMap="ReqResultMap">
+        SELECT
+            R.REQ_NO, R.REQ_TYPE_CD,
+            (SELECT CODE_NM FROM TB_CODE WHERE CODE_GRP = 'REQ_TYPE' AND CODE = R.REQ_TYPE_CD) AS REQ_TYPE_NM,
+            R.REQ_TITLE, R.REQ_CONT,
+            R.REQ_SYS_CD,
+            (SELECT SYS_NM FROM TB_SYS_INFO WHERE SYS_CD = R.REQ_SYS_CD) AS REQ_SYS_NM,
+            R.TGT_SYS_CD,
+            (SELECT SYS_NM FROM TB_SYS_INFO WHERE SYS_CD = R.TGT_SYS_CD) AS TGT_SYS_NM,
+            R.PROG_STATUS_CD,
+            (SELECT CODE_NM FROM TB_CODE WHERE CODE_GRP = 'PROG_STATUS' AND CODE = R.PROG_STATUS_CD) AS PROG_STATUS_NM,
+            R.PRIORITY_CD, R.VALID_RESULT_CD, R.VALID_MEMO,
+            R.REQ_USER_ID, R.REQ_SCHEDULE_DT,
+            TO_CHAR(R.REG_DT, 'YYYY-MM-DD HH24:MI:SS') AS REG_DT, R.REG_ID,
+            TO_CHAR(R.MOD_DT, 'YYYY-MM-DD HH24:MI:SS') AS MOD_DT, R.MOD_ID
+        FROM TB_LINKAGE_REQ R
+        WHERE R.REQ_NO = #{reqNo}
+    </select>
+
+    <!-- 소요신청 이력 목록 -->
+    <select id="selectReqHistList" parameterType="long" resultType="RequirementHistVO">
+        SELECT
+            H.HIST_NO, H.REQ_NO,
+            H.PREV_STATUS_CD,
+            (SELECT CODE_NM FROM TB_CODE WHERE CODE_GRP='PROG_STATUS' AND CODE=H.PREV_STATUS_CD) AS PREV_STATUS_NM,
+            H.NEXT_STATUS_CD,
+            (SELECT CODE_NM FROM TB_CODE WHERE CODE_GRP='PROG_STATUS' AND CODE=H.NEXT_STATUS_CD) AS NEXT_STATUS_NM,
+            H.ACTION_CD, H.MEMO,
+            H.ACTION_USER_ID,
+            (SELECT USER_NM FROM TB_USER WHERE USER_ID=H.ACTION_USER_ID) AS ACTION_USER_NM,
+            TO_CHAR(H.ACTION_DT, 'YYYY-MM-DD HH24:MI:SS') AS ACTION_DT
+        FROM TB_LINKAGE_REQ_HIST H
+        WHERE H.REQ_NO = #{reqNo}
+        ORDER BY H.ACTION_DT DESC
+    </select>
+
+    <!-- 소요신청 등록 -->
+    <insert id="insertReq" parameterType="RequirementVO">
+        <selectKey keyProperty="reqNo" resultType="long" order="BEFORE">
+            SELECT SEQ_LINKAGE_REQ.NEXTVAL FROM DUAL
+        </selectKey>
+        INSERT INTO TB_LINKAGE_REQ (
+            REQ_NO, REQ_TYPE_CD, REQ_TITLE, REQ_CONT,
+            REQ_SYS_CD, TGT_SYS_CD, PRIORITY_CD,
+            PROG_STATUS_CD, REQ_SCHEDULE_DT,
+            REQ_USER_ID, REQ_DT,
+            REG_DT, REG_ID, MOD_DT, MOD_ID
+        ) VALUES (
+            #{reqNo}, #{reqTypeCd}, #{reqTitle}, #{reqCont},
+            #{reqSysCd}, #{tgtSysCd}, #{priorityCd},
+            'DRAFT', TO_DATE(#{reqScheduleDt}, 'YYYY-MM-DD'),
+            #{reqUserId}, SYSDATE,
+            SYSDATE, #{regId}, SYSDATE, #{regId}
+        )
+    </insert>
+
+    <!-- 상태 변경 -->
+    <update id="updateReqStatus" parameterType="RequirementVO">
+        UPDATE TB_LINKAGE_REQ SET
+            PROG_STATUS_CD = #{progStatusCd},
+            <if test="progStatusCd == 'REVIEW'">
+                REVIEW_USER_ID = #{reviewUserId},
+                REVIEW_DT = SYSDATE,
+            </if>
+            <if test="progStatusCd == 'APPROVE' or progStatusCd == 'REJECT'">
+                APPROVE_USER_ID = #{approveUserId},
+                APPROVE_DT = SYSDATE,
+            </if>
+            VALID_RESULT_CD = #{validResultCd},
+            VALID_MEMO = #{validMemo},
+            MOD_DT = SYSDATE,
+            MOD_ID = #{modId}
+        WHERE REQ_NO = #{reqNo}
+    </update>
+
+    <!-- 이력 등록 -->
+    <insert id="insertReqHist" parameterType="RequirementHistVO">
+        INSERT INTO TB_LINKAGE_REQ_HIST (
+            HIST_NO, REQ_NO, PREV_STATUS_CD, NEXT_STATUS_CD,
+            ACTION_CD, MEMO, ACTION_USER_ID, ACTION_DT
+        ) VALUES (
+            SEQ_LINKAGE_REQ_HIST.NEXTVAL, #{reqNo},
+            #{prevStatusCd}, #{nextStatusCd},
+            #{actionCd}, #{memo}, #{actionUserId}, SYSDATE
+        )
+    </insert>
+
+    <!-- 소요신청 통계 (상태별) -->
+    <select id="selectReqStatusStat" resultType="java.util.Map">
+        SELECT
+            PROG_STATUS_CD AS STATUS_CD,
+            (SELECT CODE_NM FROM TB_CODE WHERE CODE_GRP='PROG_STATUS' AND CODE=R.PROG_STATUS_CD) AS STATUS_NM,
+            COUNT(*) AS CNT
+        FROM TB_LINKAGE_REQ R
+        GROUP BY PROG_STATUS_CD
+        ORDER BY PROG_STATUS_CD
+    </select>
+</mapper>

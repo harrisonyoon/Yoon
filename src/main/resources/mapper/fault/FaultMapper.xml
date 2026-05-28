@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.go.portal.domain.fault.mapper.FaultMapper">
+
+    <!-- 장애 목록 (페이징) -->
+    <select id="selectFaultList" parameterType="FaultVO" resultType="FaultVO">
+        SELECT * FROM (
+            SELECT ROWNUM AS RN, A.* FROM (
+                SELECT
+                    F.FAULT_NO,
+                    F.SYS_CD,
+                    (SELECT SYS_NM FROM TB_SYS_INFO WHERE SYS_CD = F.SYS_CD) AS SYS_NM,
+                    F.LINKAGE_CD, F.LINKAGE_NM,
+                    F.FAULT_TYPE_CD,
+                    (SELECT CODE_NM FROM TB_CODE WHERE CODE_GRP='FAULT_TYPE' AND CODE=F.FAULT_TYPE_CD) AS FAULT_TYPE_NM,
+                    F.FAULT_TITLE, F.FAULT_CONT,
+                    F.FAULT_GRADE_CD,
+                    (SELECT CODE_NM FROM TB_CODE WHERE CODE_GRP='FAULT_GRADE' AND CODE=F.FAULT_GRADE_CD) AS FAULT_GRADE_NM,
+                    F.FAULT_STATUS_CD,
+                    (SELECT CODE_NM FROM TB_CODE WHERE CODE_GRP='FAULT_STATUS' AND CODE=F.FAULT_STATUS_CD) AS FAULT_STATUS_NM,
+                    TO_CHAR(F.OCCUR_DT,'YYYY-MM-DD HH24:MI:SS') AS OCCUR_DT,
+                    TO_CHAR(F.DETECT_DT,'YYYY-MM-DD HH24:MI:SS') AS DETECT_DT,
+                    TO_CHAR(F.RESOLVE_DT,'YYYY-MM-DD HH24:MI:SS') AS RESOLVE_DT,
+                    F.DOWN_TIME_MIN,
+                    F.NOTIFY_YN, TO_CHAR(F.NOTIFY_DT,'YYYY-MM-DD HH24:MI:SS') AS NOTIFY_DT,
+                    F.ACTION_CONT, F.REPORT_CONT,
+                    F.REPORT_YN, TO_CHAR(F.REPORT_DT,'YYYY-MM-DD HH24:MI:SS') AS REPORT_DT,
+                    TO_CHAR(F.REG_DT,'YYYY-MM-DD HH24:MI:SS') AS REG_DT, F.REG_ID,
+                    TO_CHAR(F.MOD_DT,'YYYY-MM-DD HH24:MI:SS') AS MOD_DT, F.MOD_ID
+                FROM TB_FAULT F
+                <where>
+                    <if test="sysCd != null and sysCd != ''">
+                        AND F.SYS_CD = #{sysCd}
+                    </if>
+                    <if test="faultStatusCd != null and faultStatusCd != ''">
+                        AND F.FAULT_STATUS_CD = #{faultStatusCd}
+                    </if>
+                    <if test="faultGradeCd != null and faultGradeCd != ''">
+                        AND F.FAULT_GRADE_CD = #{faultGradeCd}
+                    </if>
+                    <if test="searchFromDt != null and searchFromDt != ''">
+                        AND F.OCCUR_DT >= TO_DATE(#{searchFromDt},'YYYY-MM-DD')
+                    </if>
+                    <if test="searchToDt != null and searchToDt != ''">
+                        AND F.OCCUR_DT &lt; TO_DATE(#{searchToDt},'YYYY-MM-DD') + 1
+                    </if>
+                </where>
+                ORDER BY F.OCCUR_DT DESC
+            ) A WHERE ROWNUM &lt;= #{lastIndex}
+        ) WHERE RN >= #{firstIndex}
+    </select>
+
+    <select id="selectFaultListCnt" parameterType="FaultVO" resultType="int">
+        SELECT COUNT(*) FROM TB_FAULT F
+        <where>
+            <if test="sysCd != null and sysCd != ''">AND F.SYS_CD = #{sysCd}</if>
+            <if test="faultStatusCd != null and faultStatusCd != ''">AND F.FAULT_STATUS_CD = #{faultStatusCd}</if>
+        </where>
+    </select>
+
+    <select id="selectFault" parameterType="long" resultType="FaultVO">
+        SELECT F.*,
+               (SELECT SYS_NM FROM TB_SYS_INFO WHERE SYS_CD=F.SYS_CD) AS SYS_NM
+        FROM TB_FAULT F WHERE F.FAULT_NO = #{faultNo}
+    </select>
+
+    <!-- 장애 등록 -->
+    <insert id="insertFault" parameterType="FaultVO">
+        <selectKey keyProperty="faultNo" resultType="long" order="BEFORE">
+            SELECT SEQ_FAULT.NEXTVAL FROM DUAL
+        </selectKey>
+        INSERT INTO TB_FAULT (
+            FAULT_NO, SYS_CD, LINKAGE_CD, LINKAGE_NM,
+            FAULT_TYPE_CD, FAULT_TITLE, FAULT_CONT,
+            FAULT_GRADE_CD, FAULT_STATUS_CD,
+            OCCUR_DT, DETECT_DT,
+            NOTIFY_YN, REPORT_YN,
+            REG_DT, REG_ID, MOD_DT, MOD_ID
+        ) VALUES (
+            #{faultNo}, #{sysCd}, #{linkageCd}, #{linkageNm},
+            #{faultTypeCd}, #{faultTitle}, #{faultCont},
+            #{faultGradeCd}, 'OCCUR',
+            TO_TIMESTAMP(#{occurDt},'YYYY-MM-DD HH24:MI:SS'), SYSDATE,
+            'N', 'N',
+            SYSDATE, #{regId}, SYSDATE, #{regId}
+        )
+    </insert>
+
+    <!-- 장애 수정 -->
+    <update id="updateFault" parameterType="FaultVO">
+        UPDATE TB_FAULT SET
+            FAULT_TYPE_CD = #{faultTypeCd},
+            FAULT_TITLE   = #{faultTitle},
+            FAULT_CONT    = #{faultCont},
+            FAULT_GRADE_CD= #{faultGradeCd},
+            ACTION_CONT   = #{actionCont},
+            MOD_DT = SYSDATE, MOD_ID = #{modId}
+        WHERE FAULT_NO = #{faultNo}
+    </update>
+
+    <!-- 상태 변경 (복구 포함) -->
+    <update id="updateFaultStatus" parameterType="FaultVO">
+        UPDATE TB_FAULT SET
+            FAULT_STATUS_CD = #{faultStatusCd},
+            <if test="faultStatusCd == 'RESOLVE'">
+                RESOLVE_DT = SYSDATE,
+                DOWN_TIME_MIN = ROUND((SYSDATE - OCCUR_DT) * 24 * 60),
+            </if>
+            ACTION_CONT = #{actionCont},
+            MOD_DT = SYSDATE, MOD_ID = #{modId}
+        WHERE FAULT_NO = #{faultNo}
+    </update>
+
+    <!-- 장애 통지 -->
+    <update id="updateFaultNotify" parameterType="FaultVO">
+        UPDATE TB_FAULT SET
+            NOTIFY_YN = 'Y',
+            NOTIFY_DT = SYSDATE,
+            MOD_DT = SYSDATE, MOD_ID = #{modId}
+        WHERE FAULT_NO = #{faultNo}
+    </update>
+
+    <!-- 장애 보고 -->
+    <update id="updateFaultReport" parameterType="FaultVO">
+        UPDATE TB_FAULT SET
+            REPORT_YN   = 'Y',
+            REPORT_DT   = SYSDATE,
+            REPORT_CONT = #{reportCont},
+            MOD_DT = SYSDATE, MOD_ID = #{modId}
+        WHERE FAULT_NO = #{faultNo}
+    </update>
+
+    <!-- 장애 등급별 통계 -->
+    <select id="selectFaultGradeStat" resultType="java.util.Map">
+        SELECT
+            FAULT_GRADE_CD AS GRADE_CD,
+            (SELECT CODE_NM FROM TB_CODE WHERE CODE_GRP='FAULT_GRADE' AND CODE=F.FAULT_GRADE_CD) AS GRADE_NM,
+            COUNT(*) AS CNT,
+            ROUND(AVG(NVL(DOWN_TIME_MIN,0)),1) AS AVG_DOWN_MIN
+        FROM TB_FAULT F
+        GROUP BY FAULT_GRADE_CD
+        ORDER BY FAULT_GRADE_CD
+    </select>
+
+    <!-- 월별 장애 통계 -->
+    <select id="selectFaultMonthStat" parameterType="map" resultType="java.util.Map">
+        SELECT
+            TO_CHAR(OCCUR_DT,'YYYY-MM') AS MONTH,
+            COUNT(*) AS FAULT_CNT,
+            SUM(CASE WHEN FAULT_STATUS_CD='RESOLVE' THEN 1 ELSE 0 END) AS RESOLVE_CNT,
+            ROUND(AVG(NVL(DOWN_TIME_MIN,0)),1) AS AVG_DOWN_MIN
+        FROM TB_FAULT
+        WHERE OCCUR_DT >= ADD_MONTHS(TRUNC(SYSDATE,'MM'), -#{months})
+        GROUP BY TO_CHAR(OCCUR_DT,'YYYY-MM')
+        ORDER BY MONTH
+    </select>
+
+    <!-- 다운타임 통계 -->
+    <select id="selectFaultDownTimeStat" parameterType="map" resultType="java.util.Map">
+        SELECT
+            SYS_CD,
+            (SELECT SYS_NM FROM TB_SYS_INFO WHERE SYS_CD=F.SYS_CD) AS SYS_NM,
+            COUNT(*) AS FAULT_CNT,
+            SUM(NVL(DOWN_TIME_MIN,0)) AS TOTAL_DOWN_MIN,
+            ROUND(AVG(NVL(DOWN_TIME_MIN,0)),1) AS AVG_DOWN_MIN
+        FROM TB_FAULT F
+        WHERE FAULT_STATUS_CD = 'RESOLVE'
+        GROUP BY SYS_CD
+        ORDER BY TOTAL_DOWN_MIN DESC
+    </select>
+</mapper>
